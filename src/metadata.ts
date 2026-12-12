@@ -208,11 +208,11 @@ export class Metadata {
     const internal = this.getMetadataFromInternalRegistry(zodSchema);
     const general = zodSchema.meta();
 
-    if (!internal) {
-      return general;
+    if (!internal && !general) {
+      return undefined;
     }
 
-    const { _internal, ...rest } = internal;
+    const { _internal, ...rest } = internal ?? {};
 
     const { id, title, ...restGeneral } = general ?? {};
 
