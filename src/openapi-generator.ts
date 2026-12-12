@@ -207,7 +207,7 @@ export class OpenAPIGenerator {
     ];
 
     this.definitions.sort((left, right) => {
-      // No type means "plain zod schema" => it comes as highest priority based on the array above
+      // Plain zod schemas come first, before any of the definition types above
       if (isAnyZodType(left)) {
         if (isAnyZodType(right)) {
           return 0;

@@ -14,11 +14,12 @@ import {
   RouteConfig,
   WebhookDefinition,
 } from '../openapi-registry';
+import { isAnyZodType } from '../lib/zod-is-type';
 
 function isWebhookDefinition(
   definition: OpenAPIDefinitions | ZodType
 ): definition is WebhookDefinition {
-  return 'type' in definition && definition.type === 'webhook';
+  return !isAnyZodType(definition) && definition.type === 'webhook';
 }
 
 export type OpenAPIObjectConfigV32 = Omit<
