@@ -75,6 +75,22 @@ describe('meta', () => {
     });
   });
 
+  it('should use the title from .meta as a description', () => {
+    const schema = z
+      .object({ name: z.string().meta({ title: 'Some title' }) })
+      .openapi('SomeObject');
+
+    expectSchema([schema], {
+      SomeObject: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Some title' },
+        },
+        required: ['name'],
+      },
+    });
+  });
+
   it('should use the refId from .openapi as priority over the one in .meta', () => {
     const schema = z
       .string()
