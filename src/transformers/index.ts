@@ -174,6 +174,7 @@ export class OpenApiTransformer {
     if (isZodType(zodSchema, 'ZodUnion')) {
       return this.unionTransformer.transform(
         zodSchema,
+        isNullable,
         _ => this.versionSpecifics.mapNullableOfArray(_, isNullable),
         mapItem
       );
