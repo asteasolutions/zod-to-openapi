@@ -83,13 +83,11 @@ export interface OpenApiVersionSpecifics {
     | { allOf: (ReferenceObject | { nullable: boolean })[] }
     | { oneOf: (ReferenceObject | { type: 'null' })[] };
 
-  mapTupleItems(
-    schemas: (SchemaObject | ReferenceObject)[],
-    rest?: SchemaObject | ReferenceObject
-  ): {
+  mapTupleItems(tuple: {
+    prefix: (SchemaObject | ReferenceObject)[];
+    rest: SchemaObject | ReferenceObject | undefined;
+  }): {
     items?: SchemaObject | ReferenceObject;
-    minItems?: number;
-    maxItems?: number;
     prefixItems?: (SchemaObject | ReferenceObject)[];
   };
 

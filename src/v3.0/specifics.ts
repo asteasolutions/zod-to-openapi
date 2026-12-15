@@ -44,18 +44,20 @@ export class OpenApiGeneratorV30Specifics implements OpenApiVersionSpecifics {
     return ref;
   }
 
-  mapTupleItems(
-    schemas: (CommonSchemaObject | ReferenceObject)[],
-    rest?: CommonSchemaObject | ReferenceObject
-  ) {
-    const uniqueSchemas = uniq(rest ? [...schemas, rest] : schemas);
+  mapTupleItems({
+    prefix,
+    rest,
+  }: {
+    prefix: (CommonSchemaObject | ReferenceObject)[];
+    rest: CommonSchemaObject | ReferenceObject | undefined;
+  }) {
+    const uniqueSchemas = uniq(rest ? [...prefix, rest] : prefix);
 
     return {
       items:
         uniqueSchemas.length === 1
           ? uniqueSchemas[0]
           : { anyOf: uniqueSchemas },
-      ...(!rest && { minItems: schemas.length, maxItems: schemas.length }),
     };
   }
 

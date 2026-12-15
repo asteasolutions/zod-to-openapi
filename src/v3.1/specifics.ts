@@ -61,16 +61,15 @@ export class OpenApiGeneratorV31Specifics implements OpenApiVersionSpecifics {
     return ref;
   }
 
-  mapTupleItems(
-    schemas: (CommonSchemaObject | ReferenceObject)[],
-    rest?: CommonSchemaObject | ReferenceObject
-  ) {
-    if (rest && schemas.length === 0) {
-      return { items: rest };
-    }
-
+  mapTupleItems({
+    prefix,
+    rest,
+  }: {
+    prefix: (CommonSchemaObject | ReferenceObject)[];
+    rest: CommonSchemaObject | ReferenceObject | undefined;
+  }) {
     return {
-      prefixItems: schemas,
+      ...(prefix.length > 0 && { prefixItems: prefix }),
       ...(rest && { items: rest }),
     };
   }
