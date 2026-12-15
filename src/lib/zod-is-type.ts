@@ -107,10 +107,12 @@ export function isNullableSchema(schema: z.ZodType) {
   return schema.safeParse(null).success;
 }
 
-/**
- * The schema.isOptional() is deprecated. This is the suggested replacement
- * as this was how isOptional operated beforehand.
- */
 export function isOptionalSchema(schema: z.ZodType) {
+  // exactOptional() permits an absent key but rejects an explicit undefined.
+  // A pipe can have optional input and still require a value on output.
+  if (schema._zod.optin === 'optional' && schema._zod.optout === 'optional') {
+    return true;
+  }
+
   return schema.safeParse(undefined).success;
 }
