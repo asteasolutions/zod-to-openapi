@@ -4,6 +4,21 @@ import { generateDataForRoute, registerParameter } from '../lib/helpers';
 
 describe('parameters', () => {
   describe('query', () => {
+    it('keeps exact optional query parameters optional', () => {
+      const { parameters } = generateDataForRoute({
+        request: { query: z.object({ cursor: z.string().exactOptional() }) },
+      });
+
+      expect(parameters).toEqual([
+        {
+          in: 'query',
+          name: 'cursor',
+          required: false,
+          schema: { type: 'string' },
+        },
+      ]);
+    });
+
     it('generates a query parameter for route', () => {
       const { parameters } = generateDataForRoute({
         request: { query: z.object({ test: z.string() }) },

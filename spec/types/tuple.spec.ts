@@ -249,18 +249,21 @@ describe('tuple', () => {
   });
 
   describe('optional items', () => {
-    it('lowers minItems for trailing optional items in 3.0', () => {
-      const pair = z.tuple([z.string(), z.number().optional()]);
+    it.each(['optional', 'exactOptional'] as const)(
+      'lowers minItems for a trailing %s item in 3.0',
+      modifier => {
+        const pair = z.tuple([z.string(), z.number()[modifier]()]);
 
-      expectSchema([pair.openapi('Pair')], {
-        Pair: {
-          type: 'array',
-          items: { anyOf: [{ type: 'string' }, { type: 'number' }] },
-          minItems: 1,
-          maxItems: 2,
-        },
-      });
-    });
+        expectSchema([pair.openapi('Pair')], {
+          Pair: {
+            type: 'array',
+            items: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+            minItems: 1,
+            maxItems: 2,
+          },
+        });
+      }
+    );
 
     it('lowers minItems for trailing optional items in 3.1', () => {
       const pair = z.tuple([z.string(), z.number().optional()]);
