@@ -710,6 +710,7 @@ The list of all supported types as of now is:
 - `ZodTuple`
 - `ZodUnion`
 - `ZodUnknown`
+- `ZodXor` uses `oneOf` regardless of `unionPreferredType`.
 
 Extending an instance of `ZodObject` is also supported and results in an OpenApi definition with `allOf`
 

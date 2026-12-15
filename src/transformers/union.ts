@@ -1,6 +1,6 @@
 import { ZodType, ZodUnion } from 'zod';
 import { MapNullableOfArray, MapSubSchema } from '../types';
-import { isAnyZodType, isZodType } from '../lib/zod-is-type';
+import { isAnyZodType, isNullableSchema, isZodType } from '../lib/zod-is-type';
 import { Metadata } from '../metadata';
 import { UnionPreferredType } from '../zod-extensions';
 
@@ -9,9 +9,22 @@ export class UnionTransformer {
 
   transform(
     zodSchema: ZodUnion,
+    isNullable: boolean,
     mapNullableOfArray: MapNullableOfArray,
     mapItem: MapSubSchema
   ) {
+    if (this.isXor(zodSchema)) {
+      // Each option must count as a single match, even if it's a union.
+      const oneOf = zodSchema.def.options.filter(isAnyZodType).map(mapItem);
+
+      // An outer .nullable() accepts null even if several options match it.
+      if (isNullable && !isNullableSchema(zodSchema)) {
+        return { anyOf: mapNullableOfArray([{ oneOf }]) };
+      }
+
+      return { oneOf };
+    }
+
     const internalMetadata = Metadata.getInternalMetadata(zodSchema);
 
     const preferredType =
@@ -36,8 +49,16 @@ export class UnionTransformer {
     };
   }
 
+  private isXor(schema: ZodUnion) {
+    return (
+      'inclusive' in schema.def &&
+      schema.def.inclusive === false &&
+      !('discriminator' in schema.def)
+    );
+  }
+
   private flattenUnionTypes(schema: ZodType): ZodType[] {
-    if (!isZodType(schema, 'ZodUnion')) {
+    if (!isZodType(schema, 'ZodUnion') || this.isXor(schema)) {
       return [schema];
     }
 
