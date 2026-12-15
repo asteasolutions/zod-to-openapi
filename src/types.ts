@@ -108,6 +108,16 @@ export type MapNullableOfArrayWithNullable = (
   isNullable: boolean
 ) => (SchemaObject | ReferenceObject)[];
 
+export type TupleItemSchemas = {
+  prefix: (SchemaObject | ReferenceObject)[];
+  rest: SchemaObject | ReferenceObject | undefined;
+};
+
+export type MapTupleItems = (tuple: TupleItemSchemas) => {
+  items?: SchemaObject | ReferenceObject;
+  prefixItems?: (SchemaObject | ReferenceObject)[];
+};
+
 export type GetNumberChecks = (
   checks: ZodNumericCheck[]
 ) => Pick<

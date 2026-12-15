@@ -5,7 +5,7 @@ import type {
 } from 'openapi3-ts/oas31';
 import type { $ZodCheckGreaterThan, $ZodCheckLessThan } from 'zod/core';
 import { OpenApiVersionSpecifics } from '../openapi-generator';
-import { ZodNumericCheck, SchemaObject as CommonSchemaObject } from '../types';
+import { ZodNumericCheck, TupleItemSchemas } from '../types';
 import { objectEquals, uniq } from '../lib/lodash';
 
 export class OpenApiGeneratorV31Specifics implements OpenApiVersionSpecifics {
@@ -61,13 +61,7 @@ export class OpenApiGeneratorV31Specifics implements OpenApiVersionSpecifics {
     return ref;
   }
 
-  mapTupleItems({
-    prefix,
-    rest,
-  }: {
-    prefix: (CommonSchemaObject | ReferenceObject)[];
-    rest: CommonSchemaObject | ReferenceObject | undefined;
-  }) {
+  mapTupleItems({ prefix, rest }: TupleItemSchemas) {
     return {
       ...(prefix.length > 0 && { prefixItems: prefix }),
       ...(rest && { items: rest }),
