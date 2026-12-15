@@ -63,6 +63,16 @@ export function uniq<T>(values: T[]) {
   return [...set.values()];
 }
 
+export function findLastIndex<T>(
+  values: readonly T[],
+  predicate: (value: T) => boolean
+) {
+  return values.reduce(
+    (lastIndex, value, index) => (predicate(value) ? index : lastIndex),
+    -1
+  );
+}
+
 export function isString(val: unknown): val is string {
   return typeof val === 'string';
 }

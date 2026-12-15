@@ -1,6 +1,17 @@
-import { objectEquals } from '../src/lib/lodash';
+import { findLastIndex, objectEquals } from '../src/lib/lodash';
 
 describe('Lodash', () => {
+  describe('findLastIndex', () => {
+    it('returns the index of the last matching value', () => {
+      expect(findLastIndex([1, 2, 3, 2], value => value === 2)).toEqual(3);
+    });
+
+    it('returns -1 when no value matches', () => {
+      expect(findLastIndex([1, 2, 3], value => value > 3)).toEqual(-1);
+      expect(findLastIndex([], () => true)).toEqual(-1);
+    });
+  });
+
   describe('objectEquals', () => {
     it('can compare plain values', () => {
       expect(objectEquals(3, 4)).toEqual(false);

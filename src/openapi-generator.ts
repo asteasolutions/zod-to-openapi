@@ -40,6 +40,7 @@ import {
   ReferenceObject,
   RequestBodyObject,
   ResponseObject,
+  MapTupleItems,
   SchemaObject,
   ZodNumericCheck,
 } from './types';
@@ -83,15 +84,7 @@ export interface OpenApiVersionSpecifics {
     | { allOf: (ReferenceObject | { nullable: boolean })[] }
     | { oneOf: (ReferenceObject | { type: 'null' })[] };
 
-  mapTupleItems(
-    schemas: (SchemaObject | ReferenceObject)[],
-    rest?: SchemaObject | ReferenceObject
-  ): {
-    items?: SchemaObject | ReferenceObject;
-    minItems?: number;
-    maxItems?: number;
-    prefixItems?: (SchemaObject | ReferenceObject)[];
-  };
+  mapTupleItems: MapTupleItems;
 
   getNumberChecks(checks: ZodNumericCheck[]): any;
 }

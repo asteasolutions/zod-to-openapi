@@ -34,6 +34,8 @@ describe('tuple', () => {
             { type: 'number' },
             { type: 'boolean' },
           ],
+          minItems: 3,
+          maxItems: 3,
         },
       },
       { version: '3.1.0' }
@@ -80,6 +82,8 @@ describe('tuple', () => {
             { type: 'number' },
             { type: 'string' },
           ],
+          minItems: 3,
+          maxItems: 3,
         },
       },
       { version: '3.1.0' }
@@ -158,7 +162,7 @@ describe('tuple', () => {
       const row = z.tuple([z.string().optional()]).rest(z.string());
 
       expectSchema([row.openapi('Row')], {
-        Row: { type: 'array', items: { type: 'string' }, minItems: 0 },
+        Row: { type: 'array', items: { type: 'string' } },
       });
     });
 
@@ -183,14 +187,127 @@ describe('tuple', () => {
       }
     );
 
-    it('omits an empty prefixItems array in 3.1', () => {
-      const row = z.tuple([]).rest(z.number());
+    it.each(['3.0.0', '3.1.0', '3.2.0'] as const)(
+      'maps an empty prefix to just the rest items in %s',
+      version => {
+        const row = z.tuple([]).rest(z.number());
+
+        expectSchema(
+          [row.openapi('Row')],
+          { Row: { type: 'array', items: { type: 'number' } } },
+          { version }
+        );
+      }
+    );
+
+    it('allows an optional prefix in 3.1', () => {
+      const row = z.tuple([z.string(), z.string().optional()]).rest(z.number());
 
       expectSchema(
         [row.openapi('Row')],
-        { Row: { type: 'array', items: { type: 'number' }, minItems: 0 } },
+        {
+          Row: {
+            type: 'array',
+            prefixItems: [{ type: 'string' }, { type: 'string' }],
+            items: { type: 'number' },
+            minItems: 1,
+          },
+        },
         { version: '3.1.0' }
       );
+    });
+
+    it('supports nullable tuples with rest items in 3.0', () => {
+      const row = z.tuple([z.string()]).rest(z.number()).nullable();
+
+      expectSchema([row.openapi('Row')], {
+        Row: {
+          type: 'array',
+          nullable: true,
+          items: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+          minItems: 1,
+        },
+      });
+    });
+
+    it('supports nullable tuples with rest items in 3.1', () => {
+      const row = z.tuple([z.string()]).rest(z.number()).nullable();
+
+      expectSchema(
+        [row.openapi('Row')],
+        {
+          Row: {
+            type: ['array', 'null'],
+            prefixItems: [{ type: 'string' }],
+            items: { type: 'number' },
+            minItems: 1,
+          },
+        },
+        { version: '3.1.0' }
+      );
+    });
+  });
+
+  describe('optional items', () => {
+    it('lowers minItems for trailing optional items in 3.0', () => {
+      const pair = z.tuple([z.string(), z.number().optional()]);
+
+      expectSchema([pair.openapi('Pair')], {
+        Pair: {
+          type: 'array',
+          items: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+          minItems: 1,
+          maxItems: 2,
+        },
+      });
+    });
+
+    it('lowers minItems for trailing optional items in 3.1', () => {
+      const pair = z.tuple([z.string(), z.number().optional()]);
+
+      expectSchema(
+        [pair.openapi('Pair')],
+        {
+          Pair: {
+            type: 'array',
+            prefixItems: [{ type: 'string' }, { type: 'number' }],
+            minItems: 1,
+            maxItems: 2,
+          },
+        },
+        { version: '3.1.0' }
+      );
+    });
+
+    it('keeps an optional item that precedes a required one in minItems', () => {
+      const row = z
+        .tuple([z.string().optional(), z.number()])
+        .rest(z.boolean());
+
+      expectSchema(
+        [row.openapi('Row')],
+        {
+          Row: {
+            type: 'array',
+            prefixItems: [{ type: 'string' }, { type: 'number' }],
+            items: { type: 'boolean' },
+            minItems: 2,
+          },
+        },
+        { version: '3.1.0' }
+      );
+    });
+
+    it('omits minItems when every item is optional', () => {
+      const pair = z.tuple([z.string().optional(), z.number().optional()]);
+
+      expectSchema([pair.openapi('Pair')], {
+        Pair: {
+          type: 'array',
+          items: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+          maxItems: 2,
+        },
+      });
     });
   });
 
@@ -226,6 +343,8 @@ describe('tuple', () => {
               { type: ['string', 'null'] },
               { type: ['number', 'null'] },
             ],
+            minItems: 2,
+            maxItems: 2,
           },
         },
         { version: '3.1.0' }
@@ -257,6 +376,8 @@ describe('tuple', () => {
           Test: {
             type: ['array', 'null'],
             prefixItems: [{ type: 'string' }, { type: 'number' }],
+            minItems: 2,
+            maxItems: 2,
           },
         },
         { version: '3.1.0' }
