@@ -141,6 +141,59 @@ describe('tuple', () => {
     });
   });
 
+  describe('rest items', () => {
+    it('includes the rest type without capping the length in 3.0', () => {
+      const row = z.tuple([z.string()]).rest(z.number());
+
+      expectSchema([row.openapi('Row')], {
+        Row: {
+          type: 'array',
+          items: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+          minItems: 1,
+        },
+      });
+    });
+
+    it('deduplicates the rest type and allows an optional prefix in 3.0', () => {
+      const row = z.tuple([z.string().optional()]).rest(z.string());
+
+      expectSchema([row.openapi('Row')], {
+        Row: { type: 'array', items: { type: 'string' }, minItems: 0 },
+      });
+    });
+
+    it.each(['3.1.0', '3.2.0'] as const)(
+      'registers the rest schema separately from the prefix in %s',
+      version => {
+        const row = z.tuple([z.string()]).rest(z.number().openapi('Score'));
+
+        expectSchema(
+          [row.openapi('Row')],
+          {
+            Score: { type: 'number' },
+            Row: {
+              type: 'array',
+              prefixItems: [{ type: 'string' }],
+              items: { $ref: '#/components/schemas/Score' },
+              minItems: 1,
+            },
+          },
+          { version }
+        );
+      }
+    );
+
+    it('omits an empty prefixItems array in 3.1', () => {
+      const row = z.tuple([]).rest(z.number());
+
+      expectSchema(
+        [row.openapi('Row')],
+        { Row: { type: 'array', items: { type: 'number' }, minItems: 0 } },
+        { version: '3.1.0' }
+      );
+    });
+  });
+
   describe('nullable', () => {
     it('supports tuples with nullable in 3.0.0', () => {
       expectSchema(
