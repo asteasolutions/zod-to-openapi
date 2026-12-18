@@ -20,6 +20,46 @@ describe('number', () => {
     });
   });
 
+  it.each(['3.0.0', '3.1.0', '3.2.0'] as const)(
+    'preserves multipleOf alongside number bounds in OpenAPI %s',
+    version => {
+      const price = z.number().min(0).multipleOf(0.01).openapi('Price');
+      const count = z.number().int().step(5).max(100).openapi('Count');
+
+      expectSchema(
+        [price, count],
+        {
+          Price: { type: 'number', minimum: 0, multipleOf: 0.01 },
+          Count: { type: 'integer', maximum: 100, multipleOf: 5 },
+        },
+        { version }
+      );
+    }
+  );
+
+  it('keeps every divisor when multipleOf checks are chained', () => {
+    const schema = z.number().multipleOf(2).multipleOf(3).openapi('Batch');
+
+    expectSchema([schema], {
+      Batch: { type: 'number', allOf: [{ multipleOf: 2 }, { multipleOf: 3 }] },
+    });
+  });
+
+  it('emits only positive finite divisors', () => {
+    expectSchema(
+      [
+        z.number().multipleOf(-2).openapi('Even'),
+        z.number().multipleOf(0).openapi('Zero'),
+        z.number().multipleOf(Infinity).openapi('Infinite'),
+      ],
+      {
+        Even: { type: 'number', multipleOf: 2 },
+        Zero: { type: 'number' },
+        Infinite: { type: 'number' },
+      }
+    );
+  });
+
   it('supports minimum in open api 3.0.0', () => {
     expectSchema([z.number().int().gte(0).openapi('SimpleInteger')], {
       SimpleInteger: { type: 'integer', minimum: 0 },
