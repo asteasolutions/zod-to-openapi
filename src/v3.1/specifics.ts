@@ -6,7 +6,7 @@ import type {
 import type { $ZodCheckGreaterThan, $ZodCheckLessThan } from 'zod/core';
 import { OpenApiVersionSpecifics } from '../openapi-generator';
 import { ZodNumericCheck, TupleItemSchemas } from '../types';
-import { objectEquals, uniq } from '../lib/lodash';
+import { uniq } from '../lib/lodash';
 
 export class OpenApiGeneratorV31Specifics implements OpenApiVersionSpecifics {
   get nullType() {
@@ -19,7 +19,7 @@ export class OpenApiGeneratorV31Specifics implements OpenApiVersionSpecifics {
   ): (SchemaObject | ReferenceObject)[] {
     if (
       isNullable &&
-      !objects.some(object => objectEquals(object, this.nullType))
+      !objects.some(object => 'type' in object && object.type === 'null')
     ) {
       return [...objects, this.nullType];
     }
