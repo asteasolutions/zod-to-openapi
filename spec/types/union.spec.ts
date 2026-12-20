@@ -66,6 +66,25 @@ describe('union', () => {
     );
   });
 
+  it('keeps a described null branch only once in oneOf', () => {
+    const schema = z
+      .union([z.string(), z.null().describe('Explicit null')])
+      .openapi('Test');
+
+    expectSchema(
+      [schema],
+      {
+        Test: {
+          oneOf: [
+            { type: 'string' },
+            { type: 'null', description: 'Explicit null' },
+          ],
+        },
+      },
+      { version: '3.1.0', unionPreferredType: 'oneOf' }
+    );
+  });
+
   it('supports inner nullable union types', () => {
     // adding to .nullable() for the recursive check
     const test = z
