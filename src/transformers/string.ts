@@ -44,7 +44,7 @@ export class StringTransformer {
       // FIXME: https://github.com/colinhacks/zod/commit/d78047e9f44596a96d637abb0ce209cd2732d88c
       minLength: length ?? maxLength,
       maxLength: length ?? minLength,
-      format: this.mapStringFormat(zodSchema),
+      format: StringTransformer.mapStringFormat(zodSchema),
       pattern,
     };
   }
@@ -55,7 +55,7 @@ export class StringTransformer {
    * New mappings should use values from the OpenAPI format registry:
    * https://spec.openapis.org/registry/format/
    */
-  private mapStringFormat(zodString: ZodString): string | undefined {
+  static mapStringFormat(zodString: ZodString): string | undefined {
     if (zodString.format === 'uuid') return 'uuid';
     if (zodString.format === 'guid') return 'uuid';
     if (zodString.format === 'email') return 'email';

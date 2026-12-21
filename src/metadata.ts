@@ -8,6 +8,7 @@ import {
 } from './zod-extensions';
 import { isUndefined, omit, omitBy } from './lib/lodash';
 import { ParameterObject, ReferenceObject, SchemaObject } from './types';
+import { StringTransformer } from './transformers/string';
 
 /**
  * @deprecated This is not really deprecated but this should always be used with
@@ -64,8 +65,22 @@ export class Metadata {
       }
 
       if (isAnyZodType(inSchema)) {
-        // meaning transform
-        return this.collectMetadata(inSchema, totalMetadata);
+        const input = this.collectMetadata(inSchema, totalMetadata);
+
+        // A string pipe can validate a format after trimming. Codecs may
+        // decode a completely different representation of the same type.
+        if (
+          isZodType(inSchema, 'ZodString') &&
+          isZodType(outSchema, 'ZodString') &&
+          !('reverseTransform' in schema._zod.def) &&
+          !inSchema.format &&
+          !input?.format
+        ) {
+          const format = StringTransformer.mapStringFormat(outSchema);
+          if (format) return { ...input, format };
+        }
+
+        return input;
       }
     }
 
