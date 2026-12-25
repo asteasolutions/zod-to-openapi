@@ -247,4 +247,26 @@ describe('nullable', () => {
       { version: '3.1.0' }
     );
   });
+
+  it.each(['3.0.0', '3.1.0'] as const)(
+    'allows null in the enum of a nullable literal in open api %s',
+    version => {
+      const nullable = (type: 'string' | 'number') =>
+        version === '3.0.0'
+          ? { type, nullable: true }
+          : { type: [type, 'null'] as never };
+
+      expectSchema(
+        [
+          z.literal('a').nullable().openapi('NullableString'),
+          z.literal(1).nullable().openapi('NullableNumber'),
+        ],
+        {
+          NullableString: { ...nullable('string'), enum: ['a', null] },
+          NullableNumber: { ...nullable('number'), enum: [1, null] },
+        },
+        { version }
+      );
+    }
+  );
 });

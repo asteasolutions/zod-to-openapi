@@ -126,7 +126,7 @@ export class OpenApiTransformer {
     }
 
     if (isZodType(zodSchema, 'ZodLiteral')) {
-      return this.literalTransformer.transform(zodSchema, schema =>
+      return this.literalTransformer.transform(zodSchema, isNullable, schema =>
         this.versionSpecifics.mapNullableType(schema, isNullable)
       );
     }

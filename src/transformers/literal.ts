@@ -5,8 +5,13 @@ import { BigIntTransformer } from './big-int';
 export class LiteralTransformer {
   private bigIntTransformer = new BigIntTransformer();
 
-  transform(zodSchema: ZodLiteral, mapNullableType: MapNullableType) {
-    const type = typeof zodSchema.def.values[0];
+  transform(
+    zodSchema: ZodLiteral,
+    isNullable: boolean,
+    mapNullableType: MapNullableType
+  ) {
+    const value = zodSchema.def.values[0];
+    const type = typeof value;
 
     if (
       type === 'boolean' ||
@@ -16,7 +21,7 @@ export class LiteralTransformer {
     ) {
       return {
         ...mapNullableType(type),
-        enum: [zodSchema.def.values[0]],
+        enum: isNullable && value !== null ? [value, null] : [value],
       };
     }
 
