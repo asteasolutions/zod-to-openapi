@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 
 export type ZodTypes = {
   ZodAny: z.ZodAny;
@@ -104,7 +104,7 @@ export function isAnyZodType(schema: object): schema is z.ZodType {
  * as this was how isNullable operated beforehand.
  */
 export function isNullableSchema(schema: z.ZodType) {
-  return schema.safeParse(null).success;
+  return acceptsValue(schema, null);
 }
 
 /**
@@ -112,5 +112,21 @@ export function isNullableSchema(schema: z.ZodType) {
  * as this was how isOptional operated beforehand.
  */
 export function isOptionalSchema(schema: z.ZodType) {
-  return schema.safeParse(undefined).success;
+  return acceptsValue(schema, undefined);
+}
+
+/**
+ * Zod does not catch what the functions passed to preprocess, transform or refine
+ * throw. A schema that throws for a value does not accept that value.
+ */
+function acceptsValue(schema: z.ZodType, value: null | undefined) {
+  try {
+    return schema.safeParse(value).success;
+  } catch (error) {
+    if (error instanceof z.core.$ZodAsyncError) {
+      throw error;
+    }
+
+    return false;
+  }
 }
