@@ -3,10 +3,10 @@ import type {
   SchemaObject,
   SchemaObjectType,
 } from 'openapi3-ts/oas31';
-import type { $ZodCheckGreaterThan, $ZodCheckLessThan } from 'zod/core';
 import { OpenApiVersionSpecifics } from '../openapi-generator';
 import { ZodNumericCheck, TupleItemSchemas } from '../types';
 import { objectEquals, uniq } from '../lib/lodash';
+import { numberBounds } from '../lib/number-bounds';
 
 export class OpenApiGeneratorV31Specifics implements OpenApiVersionSpecifics {
   get nullType() {
@@ -74,26 +74,15 @@ export class OpenApiGeneratorV31Specifics implements OpenApiVersionSpecifics {
     SchemaObject,
     'minimum' | 'exclusiveMinimum' | 'maximum' | 'exclusiveMaximum'
   > {
-    return Object.assign(
-      {},
-      ...checks.map<SchemaObject>(check => {
-        switch (check._zod.def.check) {
-          case 'greater_than': {
-            const greaterThanCheck = check as $ZodCheckGreaterThan;
-            return greaterThanCheck._zod.def.inclusive
-              ? { minimum: Number(greaterThanCheck._zod.def.value) }
-              : { exclusiveMinimum: Number(greaterThanCheck._zod.def.value) };
-          }
-          case 'less_than': {
-            const lessThanCheck = check as $ZodCheckLessThan;
-            return lessThanCheck._zod.def.inclusive
-              ? { maximum: Number(lessThanCheck._zod.def.value) }
-              : { exclusiveMaximum: Number(lessThanCheck._zod.def.value) };
-          }
-          default:
-            return {};
-        }
-      })
-    );
+    const { lower, upper } = numberBounds(checks);
+
+    return {
+      ...(lower && {
+        [lower.inclusive ? 'minimum' : 'exclusiveMinimum']: lower.value,
+      }),
+      ...(upper && {
+        [upper.inclusive ? 'maximum' : 'exclusiveMaximum']: upper.value,
+      }),
+    };
   }
 }
