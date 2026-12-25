@@ -79,4 +79,36 @@ describe('preprocess', () => {
       },
     });
   });
+
+  it('supports functions that throw for missing and null values', () => {
+    const split = z.preprocess(
+      value => (value as string).split(','),
+      z.array(z.string())
+    );
+    const trim = z
+      .string()
+      .nullable()
+      .transform(value => value!.trim());
+
+    expectSchema([z.object({ split, trim }).openapi('Test')], {
+      Test: {
+        type: 'object',
+        properties: {
+          split: { type: 'array', items: { type: 'string' } },
+          trim: { type: 'string' },
+        },
+        required: ['split', 'trim'],
+      },
+    });
+  });
+
+  it('does not hide that async schemas are not supported', () => {
+    const schema = z
+      .string()
+      .nullable()
+      .refine(async () => true)
+      .openapi('Test');
+
+    expect(() => expectSchema([schema], {})).toThrow(z.core.$ZodAsyncError);
+  });
 });
