@@ -91,4 +91,32 @@ describe('number', () => {
       { version: '3.1.0' }
     );
   });
+
+  it.each([
+    [z.number().positive().min(10), { minimum: 10 }],
+    [z.number().min(10).positive(), { minimum: 10 }],
+    [z.number().min(5).min(3), { minimum: 5 }],
+    [z.number().min(5).gt(5), { minimum: 5, exclusiveMinimum: true }],
+    [z.number().lt(100).max(50), { maximum: 50 }],
+    [z.number().max(50).lt(100), { maximum: 50 }],
+    [z.number().lt(50).max(50), { maximum: 50, exclusiveMaximum: true }],
+  ])('uses the strictest bound in open api 3.0.0 (%#)', (schema, bounds) => {
+    expectSchema([schema.openapi('Number')], {
+      Number: { type: 'number', ...bounds },
+    });
+  });
+
+  it.each([
+    [z.number().positive().min(10), { minimum: 10 }],
+    [z.number().min(5).min(3), { minimum: 5 }],
+    [z.number().min(5).gt(5), { exclusiveMinimum: 5 }],
+    [z.number().lt(100).max(50), { maximum: 50 }],
+    [z.number().max(40).max(50), { maximum: 40 }],
+  ])('uses the strictest bound in open api 3.1.0 (%#)', (schema, bounds) => {
+    expectSchema(
+      [schema.openapi('Number')],
+      { Number: { type: 'number', ...bounds } as never },
+      { version: '3.1.0' }
+    );
+  });
 });
