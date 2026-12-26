@@ -188,4 +188,96 @@ describe('metadata overrides', () => {
       },
     });
   });
+
+  it('does not leak overrides of the first usage into the referenced schema', () => {
+    const StringSchema = z
+      .string()
+      .openapi('String', { description: 'original' });
+
+    const TestSchema = z
+      .object({
+        first: StringSchema.openapi({ description: 'first' }),
+        second: StringSchema.openapi({ description: 'second' })
+          .openapi({ deprecated: true })
+          .optional(),
+      })
+      .openapi('Test');
+
+    expectSchema([TestSchema], {
+      String: { type: 'string', description: 'original' },
+      Test: {
+        type: 'object',
+        properties: {
+          first: {
+            allOf: [
+              { $ref: '#/components/schemas/String' },
+              { description: 'first' },
+            ],
+          },
+          second: {
+            allOf: [
+              { $ref: '#/components/schemas/String' },
+              { description: 'second', deprecated: true },
+            ],
+          },
+        },
+        required: ['first'],
+      },
+    });
+  });
+
+  it('uses a new ref id given to an overridden schema', () => {
+    const StringSchema = z.string().openapi('String');
+    const RenamedSchema = StringSchema.openapi({
+      description: 'renamed',
+    }).openapi('Renamed');
+
+    const TestSchema = z.object({ key: RenamedSchema }).openapi('Test');
+
+    expectSchema([TestSchema], {
+      Renamed: { type: 'string', description: 'renamed' },
+      Test: {
+        type: 'object',
+        properties: { key: { $ref: '#/components/schemas/Renamed' } },
+        required: ['key'],
+      },
+    });
+  });
+
+  it('keeps the referenced schema original for overridden recursive schemas', () => {
+    const NodeSchema: z.ZodType<any> = z
+      .object({
+        get child() {
+          return NodeSchema.openapi({ description: 'child' }).optional();
+        },
+      })
+      .openapi('Node', { description: 'a node' });
+
+    const TestSchema = z
+      .object({ root: NodeSchema.openapi({ description: 'root' }) })
+      .openapi('Test');
+
+    expectSchema([TestSchema], {
+      Node: {
+        type: 'object',
+        description: 'a node',
+        properties: {
+          // overrides on a self reference are not emitted (unchanged)
+          child: { $ref: '#/components/schemas/Node' },
+        },
+      },
+      Test: {
+        type: 'object',
+        properties: {
+          root: {
+            allOf: [
+              { $ref: '#/components/schemas/Node' },
+              { description: 'root' },
+            ],
+          },
+        },
+        required: ['root'],
+      },
+    });
+  });
 });

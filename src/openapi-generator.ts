@@ -224,7 +224,7 @@ export class OpenAPIGenerator {
 
   private generateSingle(definition: OpenAPIDefinitions | ZodType): void {
     if (isAnyZodType(definition)) {
-      this.generateSchemaWithRef(definition);
+      this.generateSchemaWithRef(definition, true);
       return;
     }
 
@@ -234,7 +234,7 @@ export class OpenAPIGenerator {
         return;
 
       case 'schema':
-        this.generateSchemaWithRef(definition.schema);
+        this.generateSchemaWithRef(definition.schema, true);
         return;
 
       case 'route':
@@ -600,8 +600,15 @@ export class OpenAPIGenerator {
    *
    * Should be used for nested objects, arrays, etc.
    */
-  private generateSchemaWithRef(zodSchema: ZodType) {
+  private generateSchemaWithRef(zodSchema: ZodType, isDefinition = false) {
     const refId = Metadata.getRefId(zodSchema);
+
+    // A nested usage must not leak its overrides into the component, so the
+    // component is generated from the schema that was overridden
+    const overrideOf = Metadata.getInternalMetadata(zodSchema)?.overrideOf;
+    if (!isDefinition && refId && !this.schemaRefs[refId] && overrideOf) {
+      this.generateSchemaWithRef(overrideOf);
+    }
 
     if (refId && !this.schemaRefs[refId]) {
       this.schemaRefs[refId] = this.generateSimpleSchema(zodSchema);
