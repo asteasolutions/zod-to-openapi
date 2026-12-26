@@ -9,6 +9,7 @@ import {
 import type { ZodObject, ZodType } from 'zod';
 import { z } from 'zod';
 import type { core } from 'zod';
+import { objectEquals } from './lib/lodash';
 import { isZodType } from './lib/zod-is-type';
 import { Metadata } from './metadata';
 
@@ -45,6 +46,8 @@ export interface OpenApiOptions {
 interface InternalUserOnlyZodOpenAPIInternalMetadata extends OpenApiOptions {
   refId?: string;
   extendedFrom?: { refId: string; schema: any };
+  // The registered schema that further .openapi() calls have overridden
+  overrideOf?: any;
 }
 
 /**
@@ -138,7 +141,17 @@ export function extendZodWithOpenApi(zod: typeof z) {
     const _internal = {
       ...internalMetadata,
       ...options,
-      ...(refId ? { refId } : undefined),
+      ...(refId
+        ? { refId, overrideOf: undefined }
+        : // `param` does not end up in the component, and z.lazy shares its
+        // metadata with the schema it was created from (see below)
+        internalMetadata?.refId &&
+          Object.entries(restOfOpenApi).some(
+            ([key, value]) => !objectEquals(value, currentMetadata[key])
+          ) &&
+          !isZodType(this, 'ZodLazy')
+        ? { overrideOf: internalMetadata.overrideOf ?? this }
+        : undefined),
     };
 
     const resultMetadata = {
