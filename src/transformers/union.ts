@@ -57,15 +57,19 @@ export class UnionTransformer {
     );
   }
 
-  private flattenUnionTypes(schema: ZodType): ZodType[] {
-    if (!isZodType(schema, 'ZodUnion') || this.isXor(schema)) {
+  private flattenUnionTypes(schema: ZodType, isRoot = true): ZodType[] {
+    if (
+      !isZodType(schema, 'ZodUnion') ||
+      this.isXor(schema) ||
+      (!isRoot && Metadata.getRefId(schema))
+    ) {
       return [schema];
     }
 
     const options = schema.def.options;
 
     return options.flatMap(option =>
-      isAnyZodType(option) ? this.flattenUnionTypes(option) : []
+      isAnyZodType(option) ? this.flattenUnionTypes(option, false) : []
     );
   }
 
@@ -73,6 +77,10 @@ export class UnionTransformer {
     if (isZodType(schema, 'ZodNullable')) {
       const unwrapped = schema.unwrap();
       if (isAnyZodType(unwrapped)) {
+        if (Metadata.getRefId(schema) !== Metadata.getRefId(unwrapped)) {
+          return schema;
+        }
+
         return this.unwrapNullable(unwrapped);
       }
     }
