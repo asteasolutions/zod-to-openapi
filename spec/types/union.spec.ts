@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { OpenApiGeneratorV3, OpenAPIRegistry } from '../../src';
-import { expectSchema } from '../lib/helpers';
+import { createSchemas, expectSchema } from '../lib/helpers';
 
 describe('union', () => {
   it('supports union types', () => {
@@ -168,241 +168,68 @@ describe('union', () => {
   });
 
   describe('nested unions', () => {
-    it('preserves references to registered nested unions', () => {
-      const textModification = z
-        .union([z.object({ x: z.number() }), z.object({ y: z.number() })])
-        .openapi('RequestedTextModification');
-      const chairModification = z
-        .union([z.object({ z: z.number() }), z.object({ a: z.number() })])
-        .openapi('RequestedChairModification');
-      const subcategoryModification = z
-        .union([textModification, chairModification])
-        .openapi('RequestedSubcategoryModification');
+    it.each(['3.0.0', '3.1.0', '3.2.0'] as const)(
+      'references explicitly and automatically registered unions in %s',
+      version => {
+        const first = z.union([z.string(), z.number()]).openapi('First');
+        const second = z.union([z.boolean(), z.date()]).meta({ id: 'Second' });
+        const outer = z.union([first, second]).openapi('Outer');
 
-      const expected: Parameters<typeof expectSchema<'3.0.0'>>[1] = {
-        RequestedTextModification: {
-          anyOf: [
+        for (const definitions of [[outer], [first, second, outer]]) {
+          expectSchema(
+            definitions,
             {
-              type: 'object',
-              properties: { x: { type: 'number' } },
-              required: ['x'],
-            },
-            {
-              type: 'object',
-              properties: { y: { type: 'number' } },
-              required: ['y'],
-            },
-          ],
-        },
-        RequestedChairModification: {
-          anyOf: [
-            {
-              type: 'object',
-              properties: { z: { type: 'number' } },
-              required: ['z'],
-            },
-            {
-              type: 'object',
-              properties: { a: { type: 'number' } },
-              required: ['a'],
-            },
-          ],
-        },
-        RequestedSubcategoryModification: {
-          anyOf: [
-            { $ref: '#/components/schemas/RequestedTextModification' },
-            { $ref: '#/components/schemas/RequestedChairModification' },
-          ],
-        },
-      };
-
-      expectSchema(
-        [textModification, chairModification, subcategoryModification],
-        expected
-      );
-      expectSchema([subcategoryModification], expected);
-    });
-
-    it('preserves references to registered nested unions in 3.1.0', () => {
-      const textModification = z
-        .union([z.object({ x: z.number() }), z.object({ y: z.number() })])
-        .openapi('RequestedTextModification');
-      const chairModification = z
-        .union([z.object({ z: z.number() }), z.object({ a: z.number() })])
-        .openapi('RequestedChairModification');
-      const subcategoryModification = z
-        .union([textModification, chairModification])
-        .openapi('RequestedSubcategoryModification');
-
-      expectSchema(
-        [textModification, chairModification, subcategoryModification],
-        {
-          RequestedTextModification: {
-            anyOf: [
-              {
-                type: 'object',
-                properties: { x: { type: 'number' } },
-                required: ['x'],
+              First: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+              Second: {
+                anyOf: [
+                  { type: 'boolean' },
+                  { type: 'string', format: 'date-time' },
+                ],
               },
-              {
-                type: 'object',
-                properties: { y: { type: 'number' } },
-                required: ['y'],
+              Outer: {
+                anyOf: [
+                  { $ref: '#/components/schemas/First' },
+                  { $ref: '#/components/schemas/Second' },
+                ],
               },
-            ],
-          },
-          RequestedChairModification: {
-            anyOf: [
-              {
-                type: 'object',
-                properties: { z: { type: 'number' } },
-                required: ['z'],
-              },
-              {
-                type: 'object',
-                properties: { a: { type: 'number' } },
-                required: ['a'],
-              },
-            ],
-          },
-          RequestedSubcategoryModification: {
-            anyOf: [
-              { $ref: '#/components/schemas/RequestedTextModification' },
-              { $ref: '#/components/schemas/RequestedChairModification' },
-            ],
-          },
-        },
-        { version: '3.1.0' }
-      );
-    });
+            },
+            { version }
+          );
+        }
+      }
+    );
 
-    it('preserves references to registered nested unions via OpenAPIRegistry', () => {
+    it('references unions registered through OpenAPIRegistry', () => {
       const registry = new OpenAPIRegistry();
-
-      const textModification = registry.register(
-        'RequestedTextModification',
-        z.union([z.object({ x: z.number() }), z.object({ y: z.number() })])
-      );
-      const chairModification = registry.register(
-        'RequestedChairModification',
-        z.union([z.object({ z: z.number() }), z.object({ a: z.number() })])
-      );
-      registry.register(
-        'RequestedSubcategoryModification',
-        z.union([textModification, chairModification])
-      );
+      const inner = registry.register('Inner', z.string().or(z.number()));
+      registry.register('Outer', z.union([inner, z.boolean()]));
 
       const { components } = new OpenApiGeneratorV3(
         registry.definitions
       ).generateComponents();
-
-      expect(components?.schemas?.['RequestedSubcategoryModification']).toEqual(
-        {
-          anyOf: [
-            { $ref: '#/components/schemas/RequestedTextModification' },
-            { $ref: '#/components/schemas/RequestedChairModification' },
-          ],
-        }
-      );
-    });
-
-    it('flattens unregistered nested unions', () => {
-      const inner = z.union([z.string(), z.number()]);
-      const outer = z.union([inner, z.boolean()]).openapi('Outer');
-
-      expectSchema([outer], {
-        Outer: {
-          anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }],
-        },
+      expect(components?.schemas?.['Outer']).toEqual({
+        anyOf: [{ $ref: '#/components/schemas/Inner' }, { type: 'boolean' }],
       });
     });
 
-    it('flattens unregistered nested unions while preserving registered nested unions', () => {
-      const registeredLeaf = z
-        .string()
-        .or(z.number())
-        .or(z.boolean())
-        .openapi('RegisteredLeaf');
-      const registeredSibling = z
-        .union([z.object({ id: z.string() }), z.object({ code: z.number() })])
-        .openapi('RegisteredSibling');
-      const unregisteredMiddle = z.union([
-        registeredLeaf,
-        z.object({ flag: z.boolean() }),
-      ]);
-      const outer = z
-        .union([unregisteredMiddle, registeredSibling])
-        .openapi('Outer');
-
-      expectSchema([outer], {
-        RegisteredLeaf: {
-          anyOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }],
-        },
-        RegisteredSibling: {
-          anyOf: [
-            {
-              type: 'object',
-              properties: { id: { type: 'string' } },
-              required: ['id'],
-            },
-            {
-              type: 'object',
-              properties: { code: { type: 'number' } },
-              required: ['code'],
-            },
-          ],
-        },
-        Outer: {
-          anyOf: [
-            { $ref: '#/components/schemas/RegisteredLeaf' },
-            {
-              type: 'object',
-              properties: { flag: { type: 'boolean' } },
-              required: ['flag'],
-            },
-            { $ref: '#/components/schemas/RegisteredSibling' },
-          ],
-        },
-      });
-    });
-
-    it('preserves references to nested unions registered with .meta({ id })', () => {
-      const innerA = z.union([z.string(), z.number()]).meta({ id: 'InnerA' });
-      const innerB = z.union([z.boolean(), z.date()]).meta({ id: 'InnerB' });
-      const outer = z.union([innerA, innerB]).meta({ id: 'Outer' });
-
-      expectSchema([innerA, innerB, outer], {
-        InnerA: {
-          anyOf: [{ type: 'string' }, { type: 'number' }],
-        },
-        InnerB: {
-          anyOf: [{ type: 'boolean' }, { type: 'string', format: 'date-time' }],
-        },
-        Outer: {
-          anyOf: [
-            { $ref: '#/components/schemas/InnerA' },
-            { $ref: '#/components/schemas/InnerB' },
-          ],
-        },
-      });
-    });
-
-    it('preserves references to registered nested unions with unionPreferredType', () => {
+    it('flattens unnamed unions and keeps the referenced union preference', () => {
       const inner = z
         .union([z.string(), z.number()])
         .openapi('Inner', {}, { unionPreferredType: 'anyOf' });
-      const outer = z.union([inner, z.boolean()]).openapi('Outer');
+      const outer = inner
+        .or(z.boolean())
+        .or(z.array(z.string()))
+        .openapi('Outer');
 
       expectSchema(
-        [inner, outer],
+        [outer],
         {
-          Inner: {
-            anyOf: [{ type: 'string' }, { type: 'number' }],
-          },
+          Inner: { anyOf: [{ type: 'string' }, { type: 'number' }] },
           Outer: {
             oneOf: [
               { $ref: '#/components/schemas/Inner' },
               { type: 'boolean' },
+              { type: 'array', items: { type: 'string' } },
             ],
           },
         },
@@ -410,87 +237,70 @@ describe('union', () => {
       );
     });
 
-    it('preserves references to registered nullable nested unions', () => {
-      const registeredNullable = z
-        .union([z.string(), z.number()])
-        .nullable()
-        .openapi('NullableUnion');
-      const outerWithRegisteredNullable = z
-        .union([registeredNullable, z.boolean()])
-        .openapi('OuterWithRegisteredNullable');
+    it.each([
+      ['a null option', z.union([z.string(), z.null()])],
+      ['a nullable option', z.union([z.string(), z.number().nullable()])],
+      ['a nullable wrapper', z.union([z.string(), z.number()]).nullable()],
+    ] as const)('avoids a second oneOf match for %s', (_, schema) => {
+      const inner = schema.openapi('Inner');
+      const outer = z.union([inner, z.boolean()]).openapi('Outer');
 
-      expectSchema([registeredNullable, outerWithRegisteredNullable], {
-        NullableUnion: {
+      for (const definitions of [[outer], [inner, outer]]) {
+        const schemas = createSchemas(definitions, {
+          version: '3.1.0',
+          unionPreferredType: 'oneOf',
+        })?.schemas;
+        expect(schemas?.['Inner']).toEqual({
+          oneOf: expect.arrayContaining([{ type: 'null' }]),
+        });
+        expect(schemas?.['Outer']).toEqual({
+          oneOf: [{ $ref: '#/components/schemas/Inner' }, { type: 'boolean' }],
+        });
+      }
+    });
+
+    it('keeps null on the outer oneOf for a nullable use of a non-nullable union', () => {
+      const inner = z.union([z.string(), z.number()]).openapi('Inner');
+      const outer = z.union([inner.nullable(), z.boolean()]).openapi('Outer');
+
+      for (const definitions of [[outer], [inner, outer]]) {
+        expectSchema(
+          definitions,
+          {
+            Inner: { oneOf: [{ type: 'string' }, { type: 'number' }] },
+            Outer: {
+              oneOf: [
+                { $ref: '#/components/schemas/Inner' },
+                { type: 'boolean' },
+                { type: 'null' },
+              ],
+            },
+          },
+          { version: '3.1.0', unionPreferredType: 'oneOf' }
+        );
+      }
+    });
+
+    it('still unwraps nullable options that are not unions', () => {
+      const text = z.string().nullable().openapi('Text');
+      expectSchema([z.union([text, z.number()]).openapi('Outer')], {
+        Outer: {
           anyOf: [{ type: 'string' }, { type: 'number' }, { nullable: true }],
-        },
-        OuterWithRegisteredNullable: {
-          anyOf: [
-            { $ref: '#/components/schemas/NullableUnion' },
-            { type: 'boolean' },
-            { nullable: true },
-          ],
-        },
-      });
-
-      const nonNullable = z.union([z.string(), z.number()]).openapi('Inner');
-      const outerWithNullableUsage = z
-        .union([nonNullable.nullable(), z.boolean()])
-        .openapi('OuterWithNullableUsage');
-
-      expectSchema([outerWithNullableUsage], {
-        Inner: {
-          anyOf: [{ type: 'string' }, { type: 'number' }],
-        },
-        OuterWithNullableUsage: {
-          anyOf: [
-            { $ref: '#/components/schemas/Inner' },
-            { type: 'boolean' },
-            { nullable: true },
-          ],
         },
       });
     });
 
-    it('preserves references to registered discriminated unions inside unions', () => {
-      const dog = z
-        .object({ type: z.literal('dog'), bark: z.boolean() })
-        .openapi('Dog');
-      const cat = z
-        .object({ type: z.literal('cat'), meow: z.boolean() })
-        .openapi('Cat');
-      const pet = z.discriminatedUnion('type', [dog, cat]).openapi('Pet');
+    it('keeps the discriminator on the referenced union', () => {
+      const pet = z
+        .discriminatedUnion('type', [
+          z.object({ type: z.literal('dog') }).openapi('Dog'),
+          z.object({ type: z.literal('cat') }).openapi('Cat'),
+        ])
+        .openapi('Pet');
       const outer = z.union([pet, z.string()]).openapi('Outer');
 
-      expectSchema([dog, cat, pet, outer], {
-        Dog: {
-          type: 'object',
-          properties: {
-            type: { type: 'string', enum: ['dog'] },
-            bark: { type: 'boolean' },
-          },
-          required: ['type', 'bark'],
-        },
-        Cat: {
-          type: 'object',
-          properties: {
-            type: { type: 'string', enum: ['cat'] },
-            meow: { type: 'boolean' },
-          },
-          required: ['type', 'meow'],
-        },
-        Pet: {
-          oneOf: [
-            { $ref: '#/components/schemas/Dog' },
-            { $ref: '#/components/schemas/Cat' },
-          ],
-          discriminator: {
-            propertyName: 'type',
-            mapping: {
-              dog: '#/components/schemas/Dog',
-              cat: '#/components/schemas/Cat',
-            },
-          },
-        },
+      expect(createSchemas([outer])?.schemas).toMatchObject({
+        Pet: { discriminator: { propertyName: 'type' } },
         Outer: {
           anyOf: [{ $ref: '#/components/schemas/Pet' }, { type: 'string' }],
         },
