@@ -46,6 +46,22 @@ describe('template literal', () => {
     );
   });
 
+  it('keeps every value of a multi-value literal in the pattern', () => {
+    expectSchema(
+      [
+        z
+          .templateLiteral(['val-', z.literal(['a', 'b.c']), '-end'])
+          .openapi('MultiLiteralTemplate'),
+      ],
+      {
+        MultiLiteralTemplate: {
+          type: 'string',
+          pattern: '^val-(a|b\\.c)-end$',
+        },
+      }
+    );
+  });
+
   it('generates OpenAPI schema for template with enum interpolation', () => {
     expectSchema(
       [
