@@ -29,8 +29,7 @@ export class TemplateLiteralTransformer {
     }
 
     if (isZodType(part, 'ZodLiteral')) {
-      const value = part.def.values[0];
-      return this.escapeRegex(String(value));
+      return this.alternatives(part.def.values);
     }
 
     if (isZodType(part, 'ZodNumber')) {
@@ -45,6 +44,12 @@ export class TemplateLiteralTransformer {
     }
 
     return '.*';
+  }
+
+  private alternatives(values: readonly unknown[]) {
+    const escaped = values.map(v => this.escapeRegex(String(v)));
+
+    return escaped.length === 1 ? escaped[0] : `(${escaped.join('|')})`;
   }
 
   private escapeRegex(str: string) {
