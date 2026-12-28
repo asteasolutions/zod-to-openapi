@@ -32,17 +32,25 @@ export class UnionTransformer {
       this.options?.unionPreferredType ??
       'anyOf';
 
-    const options = this.flattenUnionTypes(zodSchema);
+    // Move nullable wrappers on individual uses to the outer union (#149).
+    const options = this.flattenUnionTypes(zodSchema).map(schema =>
+      this.unwrapNullable(schema)
+    );
+    const schemas = options.map(mapItem);
 
-    const schemas = options.map(schema => {
-      // If any of the underlying schemas of a union is .nullable then the whole union
-      // would be nullable. `mapNullableOfArray` would place it where it belongs.
-      // Therefor we are stripping the additional nullables from the inner schemas
-      // See https://github.com/asteasolutions/zod-to-openapi/issues/149
-      const optionToGenerate = this.unwrapNullable(schema);
-
-      return mapItem(optionToGenerate);
-    });
+    // A separate null branch would match twice if a union reference accepts null.
+    if (
+      preferredType === 'oneOf' &&
+      isNullable &&
+      options.some(
+        option =>
+          isZodType(option, ['ZodUnion', 'ZodNullable']) &&
+          Metadata.getRefId(option) &&
+          isNullableSchema(option)
+      )
+    ) {
+      return { oneOf: schemas };
+    }
 
     return {
       [preferredType]: mapNullableOfArray(schemas),
@@ -57,15 +65,19 @@ export class UnionTransformer {
     );
   }
 
-  private flattenUnionTypes(schema: ZodType): ZodType[] {
-    if (!isZodType(schema, 'ZodUnion') || this.isXor(schema)) {
+  private flattenUnionTypes(schema: ZodType, isRoot = true): ZodType[] {
+    if (
+      !isZodType(schema, 'ZodUnion') ||
+      this.isXor(schema) ||
+      (!isRoot && Metadata.getRefId(schema))
+    ) {
       return [schema];
     }
 
     const options = schema.def.options;
 
     return options.flatMap(option =>
-      isAnyZodType(option) ? this.flattenUnionTypes(option) : []
+      isAnyZodType(option) ? this.flattenUnionTypes(option, false) : []
     );
   }
 
@@ -73,6 +85,14 @@ export class UnionTransformer {
     if (isZodType(schema, 'ZodNullable')) {
       const unwrapped = schema.unwrap();
       if (isAnyZodType(unwrapped)) {
+        // Keep a nullable union's own registration, but unwrap Inner.nullable().
+        if (
+          Metadata.getRefId(schema) !== Metadata.getRefId(unwrapped) &&
+          isZodType(Metadata.unwrapChained(unwrapped), 'ZodUnion')
+        ) {
+          return schema;
+        }
+
         return this.unwrapNullable(unwrapped);
       }
     }

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { expectSchema } from '../lib/helpers';
+import { OpenApiGeneratorV3, OpenAPIRegistry } from '../../src';
+import { createSchemas, expectSchema } from '../lib/helpers';
 
 describe('union', () => {
   it('supports union types', () => {
@@ -163,6 +164,147 @@ describe('union', () => {
         },
         { unionPreferredType: 'anyOf' }
       );
+    });
+  });
+
+  describe('nested unions', () => {
+    it.each(['3.0.0', '3.1.0', '3.2.0'] as const)(
+      'references explicitly and automatically registered unions in %s',
+      version => {
+        const first = z.union([z.string(), z.number()]).openapi('First');
+        const second = z.union([z.boolean(), z.date()]).meta({ id: 'Second' });
+        const outer = z.union([first, second]).openapi('Outer');
+
+        for (const definitions of [[outer], [first, second, outer]]) {
+          expectSchema(
+            definitions,
+            {
+              First: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+              Second: {
+                anyOf: [
+                  { type: 'boolean' },
+                  { type: 'string', format: 'date-time' },
+                ],
+              },
+              Outer: {
+                anyOf: [
+                  { $ref: '#/components/schemas/First' },
+                  { $ref: '#/components/schemas/Second' },
+                ],
+              },
+            },
+            { version }
+          );
+        }
+      }
+    );
+
+    it('references unions registered through OpenAPIRegistry', () => {
+      const registry = new OpenAPIRegistry();
+      const inner = registry.register('Inner', z.string().or(z.number()));
+      registry.register('Outer', z.union([inner, z.boolean()]));
+
+      const { components } = new OpenApiGeneratorV3(
+        registry.definitions
+      ).generateComponents();
+      expect(components?.schemas?.['Outer']).toEqual({
+        anyOf: [{ $ref: '#/components/schemas/Inner' }, { type: 'boolean' }],
+      });
+    });
+
+    it('flattens unnamed unions and keeps the referenced union preference', () => {
+      const inner = z
+        .union([z.string(), z.number()])
+        .openapi('Inner', {}, { unionPreferredType: 'anyOf' });
+      const outer = inner
+        .or(z.boolean())
+        .or(z.array(z.string()))
+        .openapi('Outer');
+
+      expectSchema(
+        [outer],
+        {
+          Inner: { anyOf: [{ type: 'string' }, { type: 'number' }] },
+          Outer: {
+            oneOf: [
+              { $ref: '#/components/schemas/Inner' },
+              { type: 'boolean' },
+              { type: 'array', items: { type: 'string' } },
+            ],
+          },
+        },
+        { unionPreferredType: 'oneOf' }
+      );
+    });
+
+    it.each([
+      ['a null option', z.union([z.string(), z.null()])],
+      ['a nullable option', z.union([z.string(), z.number().nullable()])],
+      ['a nullable wrapper', z.union([z.string(), z.number()]).nullable()],
+    ] as const)('avoids a second oneOf match for %s', (_, schema) => {
+      const inner = schema.openapi('Inner');
+      const outer = z.union([inner, z.boolean()]).openapi('Outer');
+
+      for (const definitions of [[outer], [inner, outer]]) {
+        const schemas = createSchemas(definitions, {
+          version: '3.1.0',
+          unionPreferredType: 'oneOf',
+        })?.schemas;
+        expect(schemas?.['Inner']).toEqual({
+          oneOf: expect.arrayContaining([{ type: 'null' }]),
+        });
+        expect(schemas?.['Outer']).toEqual({
+          oneOf: [{ $ref: '#/components/schemas/Inner' }, { type: 'boolean' }],
+        });
+      }
+    });
+
+    it('keeps null on the outer oneOf for a nullable use of a non-nullable union', () => {
+      const inner = z.union([z.string(), z.number()]).openapi('Inner');
+      const outer = z.union([inner.nullable(), z.boolean()]).openapi('Outer');
+
+      for (const definitions of [[outer], [inner, outer]]) {
+        expectSchema(
+          definitions,
+          {
+            Inner: { oneOf: [{ type: 'string' }, { type: 'number' }] },
+            Outer: {
+              oneOf: [
+                { $ref: '#/components/schemas/Inner' },
+                { type: 'boolean' },
+                { type: 'null' },
+              ],
+            },
+          },
+          { version: '3.1.0', unionPreferredType: 'oneOf' }
+        );
+      }
+    });
+
+    it('still unwraps nullable options that are not unions', () => {
+      const text = z.string().nullable().openapi('Text');
+      expectSchema([z.union([text, z.number()]).openapi('Outer')], {
+        Outer: {
+          anyOf: [{ type: 'string' }, { type: 'number' }, { nullable: true }],
+        },
+      });
+    });
+
+    it('keeps the discriminator on the referenced union', () => {
+      const pet = z
+        .discriminatedUnion('type', [
+          z.object({ type: z.literal('dog') }).openapi('Dog'),
+          z.object({ type: z.literal('cat') }).openapi('Cat'),
+        ])
+        .openapi('Pet');
+      const outer = z.union([pet, z.string()]).openapi('Outer');
+
+      expect(createSchemas([outer])?.schemas).toMatchObject({
+        Pet: { discriminator: { propertyName: 'type' } },
+        Outer: {
+          anyOf: [{ $ref: '#/components/schemas/Pet' }, { type: 'string' }],
+        },
+      });
     });
   });
 });
